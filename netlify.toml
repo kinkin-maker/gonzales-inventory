@@ -1,0 +1,37 @@
+[build]
+  # No build step needed - static files only
+  command = "echo 'No build required'"
+  publish = "."
+
+[[headers]]
+  # Cache static assets
+  for = "/*.js"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/*.css"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/*.html"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/logo.jpg"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[redirects]]
+  # SPA rewrite - all routes to index.html
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  # Explicit welcome page as entry
+  from = "/"
+  to = "/welcome.html"
+  status = 302

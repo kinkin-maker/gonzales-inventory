@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;">
+    <title>Gonzales Drinking Water - Inventory Monitoring System</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="icon" href="logo.jpg">
+</head>
+<body>
+    <!-- Mobile drawer overlay -->
+    <div id="drawer-overlay" class="drawer-overlay" hidden></div>
+
+    <!-- Sidebar / Drawer -->
+    <aside id="sidebar" class="sidebar" role="navigation" aria-label="Main navigation">
+        <div class="sidebar-header">
+            <img src="logo.jpg" alt="Gonzales Drinking Water" class="sidebar-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';">
+            <span class="logo-fallback" style="display:none;">💧</span>
+            <h2>Gonzales Water</h2>
+            <button id="sidebar-close" class="sidebar-close" aria-label="Close menu" hidden>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+        <nav class="sidebar-nav">
+            <ul id="nav-menu" role="list"></ul>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="user-info">
+                <span>Recorded by:</span>
+                <input type="text" id="recorder-name" value="Staff" style="width: 80px; padding: 0.25rem; border: 1px solid var(--color-border); border-radius: 4px; background: var(--color-bg);">
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main id="main-content" class="main-content" role="main">
+        <header class="top-bar">
+            <button id="sidebar-toggle" class="sidebar-toggle" aria-label="Open menu">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+            </button>
+            <h1 id="page-title">Dashboard</h1>
+            <div class="top-bar-actions">
+                <button id="theme-toggle" class="btn btn-icon" aria-label="Toggle theme" title="Toggle theme">
+                    <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                    <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <div id="view" class="page-content"></div>
+
+        <!-- Connection status footer -->
+        <footer class="app-footer" id="app-footer">
+            <div class="connection-status" id="connection-status">
+                <span class="status-indicator" id="status-indicator"></span>
+                <span class="status-text" id="status-text">Checking connection...</span>
+                <button class="btn btn-sm" id="btn-open-excel" title="Open Excel file" hidden>Open Excel</button>
+            </div>
+            <div class="offline-banner" id="offline-banner" hidden>
+                <span class="offline-icon">⚠</span>
+                <span>NOT CONNECTED - saving in this browser only</span>
+                <button class="btn btn-sm" id="btn-retry-connection">Retry</button>
+            </div>
+        </footer>
+    </main>
+
+    <!-- Generic Modal -->
+    <div id="generic-modal" class="modal" hidden role="dialog" aria-modal="true">
+        <div class="modal-content" id="generic-modal-content"></div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- Scripts -->
+    <script src="app.js"></script>
+    <script src="api-client.js"></script>
+    <script src="ui.js"></script>
+    <script src="app-online.js"></script>
+    <script src="storage-online.js"></script>
+    <script src="online-excel.js"></script>
+    <script>
+        // Global error handler for visible error messages
+        window.addEventListener('error', function(e) {
+            console.error('Global error:', e.message, e.filename, e.lineno);
+            showErrorToast('Error: ' + e.message);
+        });
+        window.addEventListener('unhandledrejection', function(e) {
+            console.error('Unhandled rejection:', e.reason);
+            showErrorToast('Async Error: ' + (e.reason?.message || e.reason));
+        });
+
+        function showErrorToast(message) {
+            const container = document.getElementById('toast-container');
+            if (container) {
+                const toast = document.createElement('div');
+                toast.className = 'toast toast-error';
+                toast.style.cssText = 'background:#e53935;color:white;padding:1rem;margin:0.5rem;border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,0.2);z-index:10000;';
+                toast.textContent = message;
+                container.appendChild(toast);
+                setTimeout(() => toast.remove(), 10000);
+            } else {
+                alert(message);
+            }
+        }
+
+        // Connection status
+        let connectionCheckInterval = null;
+        let lastHealth = null;
+
+        async function checkConnection() {
+            try {
+                const response = await fetch('/api/health', { cache: 'no-store' });
+                if (response.ok) {
+                    const data = await response.json();
+                    lastHealth = data;
+                    updateConnectionStatus(true, data);
+                    return true;
+                } else {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+            } catch (e) {
+                updateConnectionStatus(false, null);
+                return false;
+            }
+        }
+
+        function updateConnectionStatus(connected, data) {
+            const indicator = document.getElementById('status-indicator');
+            const text = document.getElementById('status-text');
+            const btn = document.getElementById('btn-open-excel');
+            const offlineBanner = document.getElementById('offline-banner');
+            const statusContainer = document.getElementById('connection-status');
+
+            if (connected && data) {
+                indicator.className = 'status-indicator connected';
+                indicator.textContent = '●';
+                text.textContent = `Connected to Excel: ${data.file} | last saved ${new Date(data.lastModified).toLocaleString()}`;
+                btn.hidden = false;
+                btn.onclick = () => window.open('/api/download-excel', '_blank');
+                offlineBanner.hidden = true;
+                statusContainer.style.display = 'flex';
+            } else {
+                indicator.className = 'status-indicator disconnected';
+                indicator.textContent = '●';
+                text.textContent = 'NOT CONNECTED - cannot reach server';
+                btn.hidden = true;
+                offlineBanner.hidden = false;
+                statusContainer.style.display = 'flex';
+            }
+        }
+
+        function startConnectionMonitoring() {
+            checkConnection();
+            connectionCheckInterval = setInterval(checkConnection, 30000); // every 30s
+        }
+
+        function stopConnectionMonitoring() {
+            if (connectionCheckInterval) {
+                clearInterval(connectionCheckInterval);
+                connectionCheckInterval = null;
+            }
+        }
+
+        // Hash-based router - NO screens, NO flags, NO polling
+        function navigateHash() {
+            const hash = location.hash.slice(1) || 'dashboard';
+            console.log('navigateHash:', hash);
+            if (window.UI && window.UI.navigateTo) {
+                window.UI.navigateTo(hash);
+            }
+        }
+
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('app.html DOMContentLoaded');
+            // Restore recorder name from localStorage
+            const savedRecorder = localStorage.getItem('gwi_recorder') || 'Staff';
+            const recorderInput = document.getElementById('recorder-name');
+            if (recorderInput) {
+                recorderInput.value = savedRecorder;
+                recorderInput.addEventListener('change', function() {
+                    localStorage.setItem('gwi_recorder', this.value);
+                });
+            }
+
+            // Connection monitoring
+            startConnectionMonitoring();
+            document.getElementById('btn-retry-connection')?.addEventListener('click', checkConnection);
+
+            // Initial navigation
+            navigateHash();
+        });
+
+        // Listen for hash changes
+        window.addEventListener('hashchange', navigateHash);
+
+        // Cleanup on unload
+        window.addEventListener('beforeunload', stopConnectionMonitoring);
+
+        // Expose navigateHash for debugging
+        window.navigateHash = navigateHash;
+        console.log('app.html inline script loaded');
+    </script>
+</body>
+</html>

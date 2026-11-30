@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gonzales Inventory - Test Suite</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app-screen" class="screen active" style="display:block;">
+        <header class="top-bar">
+            <h1>Test Suite</h1>
+            <div class="top-bar-actions">
+                <button id="run-all-tests" class="btn btn-primary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                    </svg>
+                    Run All Tests
+                </button>
+                <button id="clear-results" class="btn btn-secondary">Clear</button>
+            </div>
+        </header>
+
+        <div class="page-content">
+            <div class="kpi-grid" id="test-summary" style="display:none;">
+                <div class="kpi-card">
+                    <div class="kpi-icon primary">📊</div>
+                    <div class="kpi-content">
+                        <div class="kpi-label">Total Tests</div>
+                        <div class="kpi-value" id="total-tests">0</div>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon success">✓</div>
+                    <div class="kpi-content">
+                        <div class="kpi-label">Passed</div>
+                        <div class="kpi-value" id="passed-tests" style="color:var(--color-secondary);">0</div>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon danger">✕</div>
+                    <div class="kpi-content">
+                        <div class="kpi-label">Failed</div>
+                        <div class="kpi-value" id="failed-tests" style="color:var(--color-danger);">0</div>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon info">%</div>
+                    <div class="kpi-content">
+                        <div class="kpi-label">Pass Rate</div>
+                        <div class="kpi-value" id="pass-rate">0%</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="filter-bar" style="margin-bottom:1rem;">
+                <div class="filter-group" style="flex: 2;">
+                    <label>Filter</label>
+                    <input type="text" id="test-filter" placeholder="Filter by test name...">
+                </div>
+                <div class="filter-group">
+                    <label>Status</label>
+                    <select id="test-filter-status">
+                        <option value="">All</option>
+                        <option value="PASS">PASS</option>
+                        <option value="FAIL">FAIL</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <div class="table-wrapper">
+                    <table id="tests-table">
+                        <thead>
+                            <tr>
+                                <th style="width:40%">Test Name</th>
+                                <th style="width:10%">Status</th>
+                                <th>Message</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tests-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="test-output" style="margin-top:1.5rem; padding:1rem; background:var(--color-bg); border-radius:var(--radius-md); font-family:var(--font-mono); font-size:0.8125rem; max-height:300px; overflow:auto; white-space:pre-wrap; display:none;"></div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script src="inventory.js"></script>
+    <script src="tests.js"></script>
+    <script>
+        // Test UI
+        const tbody = document.getElementById('tests-tbody');
+        const summary = document.getElementById('test-summary');
+        const output = document.getElementById('test-output');
+        let runner = null;
+
+        // Custom TestRunner for browser
+        class BrowserTestRunner {
+            constructor() {
+                this.results = [];
+                this.passed = 0;
+                this.failed = 0;
+            }
+
+            assert(condition, message) {
+                const status = condition ? 'PASS' : 'FAIL';
+                this.results.push({ status, message });
+                if (condition) this.passed++; else this.failed++;
+                this.renderResult(status, message);
+            }
+
+            async runTest(name, fn) {
+                console.log(`Running: ${name}`);
+                try {
+                    await fn(this);
+                } catch (e) {
+                    this.assert(false, `${name} - Error: ${e.message}`);
+                }
+            }
+
+            renderResult(status, message) {
+                const row = document.createElement('tr');
+                row.className = status === 'PASS' ? 'pass' : 'fail';
+                row.innerHTML = `
+                    <td>${this.escapeHtml(message.split(' - ')[0])}</td>
+                    <td><span class="badge ${status === 'PASS' ? 'badge-success' : 'badge-danger'}">${status}</span></td>
+                    <td>${this.escapeHtml(message)}</td>
+                `;
+                tbody.appendChild(row);
+                this.updateSummary();
+            }
+
+            updateSummary() {
+                document.getElementById('total-tests').textContent = this.passed + this.failed;
+                document.getElementById('passed-tests').textContent = this.passed;
+                document.getElementById('failed-tests').textContent = this.failed;
+                const rate = this.passed + this.failed > 0
+                    ? ((this.passed / (this.passed + this.failed)) * 100).toFixed(2) + '%'
+                    : '0%';
+                document.getElementById('pass-rate').textContent = rate;
+            }
+
+            escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            printSummary() {
+                console.log('\n' + '='.repeat(60));
+                console.log('TEST SUMMARY');
+                console.log('='.repeat(60));
+                console.log(`Total: ${this.passed + this.failed}`);
+                console.log(`Passed: ${this.passed}`);
+                console.log(`Failed: ${this.failed}`);
+                console.log(`Pass Rate: ${((this.passed / (this.passed + this.failed)) * 100).toFixed(2)}%`);
+
+                if (this.failed > 0) {
+                    console.log('\nFAILED TESTS:');
+                    this.results.filter(r => r.status === 'FAIL').forEach(r => {
+                        console.log(`  - ${r.message}`);
+                    });
+                }
+
+                return { total: this.passed + this.failed, passed: this.passed, failed: this.failed };
+            }
+        }
+
+        // Override the test runner for browser
+        async function runBrowserTests() {
+            document.getElementById('run-all-tests').disabled = true;
+            document.getElementById('run-all-tests').textContent = 'Running...';
+            tbody.innerHTML = '';
+            summary.style.display = 'grid';
+            output.style.display = 'none';
+
+            // Import the test functions from tests.js
+            runner = new BrowserTestRunner();
+
+            // Wait for seed data
+            await new Promise(r => setTimeout(r, 500));
+
+            // ---- AUTH TESTS ----
+            await runner.runTest('A-01: Login Lockout after 3 failed attempts', async (t) => {
+                resetStorage();
+                const salt = App.generateSalt();
+                const hash = await App.hashPassword('test123', salt);
+                App.addItem(App.STORAGE_KEYS.USERS, {
+                    id: 'USR-TEST-LOCK', username: 'testlock', passwordHash: hash, salt,
+                    role: 'staff', status: 'Active', failedAttempts: 0, forcePasswordChange: false,
+                    createdAt: new Date().toISOString()
+                });
+
+                for (let i = 0; i < 3; i++) {
+                    const result = await App.login('testlock', 'wrongpass');
+                    t.assert(!result.success, `Attempt ${i+1} should fail`);
+                }
+
+                const user = App.findById(App.STORAGE_KEYS.USERS, 'USR-TEST-LOCK');
+                t.assert(user.status === 'Locked', 'User should be locked after 3 failed attempts');
+            });
+
+            await runner.runTest('A-02: Admin can unlock locked account', async (t) => {
+                resetStorage();
+                const salt = App.generateSalt();
+                const hash = await App.hashPassword('test123', salt);
+                App.addItem(App.STORAGE_KEYS.USERS, {
+                    id: 'USR-TEST-UNLOCK', username: 'testunlock', passwordHash: hash, salt,
+                    role: 'staff', status: 'Locked', failedAttempts: 3, forcePasswordChange: false,
+                    createdAt: new Date().toISOString()
+                });
+
+                const result = await App.unlockUser('USR-TEST-UNLOCK', 'USR-ADMIN');
+                t.assert(result.success, 'Unlock should succeed');
+
+                const user = App.findById(App.STORAGE_KEYS.USERS, 'USR-TEST-UNLOCK');
+                t.assert(user.status === 'Active', 'User should be Active after unlock');
+                t.assert(user.failedAttempts === 0, 'Failed attempts should be reset to 0');
+            });
+
+            await runner.runTest('A-03: Role permissions - Admin has all', async (t) => {
+                resetStorage();
+                App._currentUser = { id: 'USR-ADMIN', username: 'admin', role: 'admin' };
+                t.assert(App.hasRole('admin'), 'Admin should have admin role');
+                t.assert(App.hasRole('staff'), 'Admin should have staff role');
+                t.assert(App.hasRole('viewer'), 'Admin should have viewer role');
+            });
+
+            await runner.runTest('A-04: Role permissions - Staff has staff/viewer', async (t) => {
+                resetStorage();
+                App._currentUser = { id: 'USR-STAFF', username: 'staff', role: 'staff' };
+                t.assert(!App.hasRole('admin'), 'Staff should NOT have admin role');
+                t.assert(App.hasRole('staff'), 'Staff should have staff role');
+                t.assert(App.hasRole('viewer'), 'Staff should have viewer role');
+            });
+
+            await runner.runTest('A-05: Role permissions - Viewer only viewer', async (t) => {
+                resetStorage();
+                App._currentUser = { id: 'USR-VIEW', username: 'viewer', role: 'viewer' };
+                t.assert(!App.hasRole('admin'), 'Viewer should NOT have admin role');
+                t.assert(!App.hasRole('staff'), 'Viewer should NOT have staff role');
+                t.assert(App.hasRole('viewer'), 'Viewer should have viewer role');
+            });
+
+            await runner.runTest('A-06: Force password change on first login', async (t) => {
+                resetStorage();
+                const salt = App.generateSalt();
+                const hash = await App.hashPassword('admin123', salt);
+                App.addItem(App.STORAGE_KEYS.USERS, {
+                    id: 'USR-FORCE', username: 'forceuser', passwordHash: hash, salt,
+                    role: 'admin', status: 'Active', failedAttempts: 0, forcePasswordChange: true,
+                    createdAt: new Date().toISOString()
+                });
+
+                const user = App.findById(App.STORAGE_KEYS.USERS, 'USR-FORCE');
+                t.assert(user.forcePasswordChange === true, 'New admin should have forcePasswordChange=true');
+            });
+
+            // ---- TC-01 to TC-10 ----
+            await runner.runTest('TC-01: Valid Stock-In creates IN transaction and increases OnHand', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const user = { id: 'USR-TEST', username: 'tester', role: 'staff' };
+                App._currentUser = user;
+
+                const item = Inventory.getItemByCode('5GAL-PUR');
+                t.assert(item, 'Sample item should exist');
+
+                const initialOnHand = Inventory.calculateOnHand(item.id);
+
+                const result = Inventory.doStockIn({
+                    itemId: item.id,
+                    quantity: 50,
+                    movementType: 'Delivery',
+                    reference: 'IN-TEST-001',
+                    remarks: 'Test delivery'
+                }, user);
+
+                t.assert(result.success, 'Stock In should succeed');
+                t.assert(result.transaction, 'Should return transaction');
+                t.assert(result.transaction.type === 'IN', 'Transaction type should be IN');
+                t.assert(result.transaction.quantity === 50, 'Quantity should be 50');
+
+                const newOnHand = Inventory.calculateOnHand(item.id);
+                t.assert(newOnHand === initialOnHand + 50, `OnHand should increase by 50 (was ${initialOnHand}, now ${newOnHand})`);
+            });
+
+            await runner.runTest('TC-02: Valid Stock-Out creates OUT transaction and decreases OnHand', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const user = { id: 'USR-TEST', username: 'tester', role: 'staff' };
+                App._currentUser = user;
+
+                const item = Inventory.getItemByCode('5GAL-PUR');
+                const initialOnHand = Inventory.calculateOnHand(item.id);
+
+                const result = Inventory.doStockOut({
+                    itemId: item.id,
+                    quantity: 10,
+                    movementType: 'Sold',
+                    reference: 'OUT-TEST-001',
+                    remarks: 'Test sale'
+                }, user, false);
+
+                t.assert(result.success, 'Stock Out should succeed');
+                t.assert(result.transaction, 'Should return transaction');
+                t.assert(result.transaction.type === 'OUT', 'Transaction type should be OUT');
+                t.assert(result.transaction.quantity === 10, 'Quantity should be 10');
+                t.assert(result.transaction.movementType === 'Sold', 'Movement type should be Sold');
+
+                const newOnHand = Inventory.calculateOnHand(item.id);
+                t.assert(newOnHand === initialOnHand - 10, `OnHand should decrease by 10 (was ${initialOnHand}, now ${newOnHand})`);
+            });
+
+            await runner.runTest('TC-03: Blank fields are rejected', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const user = { id: 'USR-TEST', username: 'tester', role: 'staff' };
+                App._currentUser = user;
+                const item = Inventory.getItemByCode('5GAL-PUR');
+
+                let result = Inventory.doStockIn({
+                    itemId: '', quantity: 10, reference: 'IN-001'
+                }, user);
+                t.assert(!result.success, 'Blank itemId should be rejected');
+                t.assert(result.message.includes('required'), 'Error should mention required');
+
+                result = Inventory.doStockIn({
+                    itemId: item.id, quantity: 10, reference: ''
+                }, user);
+                t.assert(!result.success, 'Blank reference should be rejected');
+                t.assert(result.message.includes('required'), 'Error should mention required');
+
+                result = Inventory.doStockOut({
+                    itemId: item.id, quantity: 5, reference: 'OUT-001', movementType: ''
+                }, user, false);
+                t.assert(!result.success, 'Blank movement type should be rejected');
+                t.assert(result.message.includes('required'), 'Error should mention required');
+            });
+
+            await runner.runTest('TC-04: Zero and negative quantities are rejected', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const user = { id: 'USR-TEST', username: 'tester', role: 'staff' };
+                App._currentUser = user;
+                const item = Inventory.getItemByCode('5GAL-PUR');
+
+                let result = Inventory.doStockIn({
+                    itemId: item.id, quantity: 0, reference: 'IN-001'
+                }, user);
+                t.assert(!result.success, 'Zero quantity should be rejected');
+                t.assert(result.message.includes('positive'), 'Error should mention positive');
+
+                result = Inventory.doStockIn({
+                    itemId: item.id, quantity: -5, reference: 'IN-002'
+                }, user);
+                t.assert(!result.success, 'Negative quantity should be rejected');
+
+                result = Inventory.doStockIn({
+                    itemId: item.id, quantity: 10.5, reference: 'IN-003'
+                }, user);
+                t.assert(!result.success, 'Decimal quantity should be rejected');
+            });
+
+            await runner.runTest('TC-05: Over-issue blocked for staff, allowed for admin with override', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const user = { id: 'USR-TEST', username: 'tester', role: 'staff' };
+                App._currentUser = user;
+                const item = Inventory.getItemByCode('5GAL-PUR');
+                const onHand = Inventory.calculateOnHand(item.id);
+
+                let result = Inventory.doStockOut({
+                    itemId: item.id,
+                    quantity: onHand + 10,
+                    movementType: 'Sold',
+                    reference: 'OUT-OVER-001'
+                }, user, false);
+
+                t.assert(!result.success, 'Staff over-issue should be blocked');
+                t.assert(result.message.includes('Insufficient stock'), 'Error should mention insufficient stock');
+
+                const adminUser = { id: 'USR-ADMIN', username: 'admin', role: 'admin' };
+                App._currentUser = adminUser;
+
+                result = Inventory.doStockOut({
+                    itemId: item.id,
+                    quantity: onHand + 10,
+                    movementType: 'Sold',
+                    reference: 'OUT-OVER-002',
+                    overrideReason: 'Emergency delivery'
+                }, adminUser, true);
+
+                t.assert(result.success, 'Admin override should succeed');
+                t.assert(result.override === true, 'Should indicate override was used');
+                t.assert(result.transaction.remarks.includes('ADMIN OVERRIDE'), 'Remarks should log override reason');
+            });
+
+            await runner.runTest('TC-06: Duplicate reference numbers are rejected', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const user = { id: 'USR-TEST', username: 'tester', role: 'staff' };
+                App._currentUser = user;
+                const item = Inventory.getItemByCode('5GAL-PUR');
+
+                let result = Inventory.doStockIn({
+                    itemId: item.id, quantity: 10, reference: 'DUP-TEST-001'
+                }, user);
+                t.assert(result.success, 'First transaction should succeed');
+
+                result = Inventory.doStockIn({
+                    itemId: item.id, quantity: 5, reference: 'DUP-TEST-001'
+                }, user);
+                t.assert(!result.success, 'Duplicate reference should be rejected');
+                t.assert(result.message.includes('Duplicate'), 'Error should mention duplicate');
+            });
+
+            await runner.runTest('TC-07: REORDER status triggered when OnHand <= ReorderLevel', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const user = { id: 'USR-TEST', username: 'tester', role: 'staff' };
+                App._currentUser = user;
+                const item = Inventory.getItemByCode('5GAL-PUR');
+
+                const reorderLevel = item.reorderLevel;
+                const currentOnHand = Inventory.calculateOnHand(item.id);
+
+                const toRemove = currentOnHand - reorderLevel;
+                if (toRemove > 0) {
+                    Inventory.doStockOut({
+                        itemId: item.id, quantity: toRemove, movementType: 'Sold',
+                        reference: 'OUT-REORDER-001'
+                    }, user, false);
+                }
+
+                let balance = Inventory.calculateStockBalance(item);
+                t.assert(balance.onHand === reorderLevel, `OnHand should be at reorder level (${reorderLevel})`);
+                t.assert(balance.status === 'REORDER', 'Status should be REORDER at boundary');
+
+                Inventory.doStockOut({
+                    itemId: item.id, quantity: 1, movementType: 'Sold',
+                    reference: 'OUT-REORDER-002'
+                }, user, false);
+
+                balance = Inventory.calculateStockBalance(item);
+                t.assert(balance.onHand === reorderLevel - 1, 'OnHand should be below reorder level');
+                t.assert(balance.status === 'REORDER', 'Status should still be REORDER below boundary');
+
+                Inventory.doStockIn({
+                    itemId: item.id, quantity: 5, reference: 'IN-REORDER-001'
+                }, user);
+
+                balance = Inventory.calculateStockBalance(item);
+                t.assert(balance.onHand > reorderLevel, 'OnHand should be above reorder level');
+                t.assert(balance.status === 'OK', 'Status should be OK above reorder level');
+            });
+
+            await runner.runTest('TC-08: Physical count reconciliation creates ADJUST with count date, system/physical/variance', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const user = { id: 'USR-TEST', username: 'tester', role: 'admin' };
+                App._currentUser = user;
+                const item = Inventory.getItemByCode('5GAL-PUR');
+
+                const systemQty = Inventory.calculateOnHand(item.id);
+                const physicalQty = systemQty - 5;
+                const countDate = App.formatDate(new Date());
+
+                const result = Inventory.reconcilePhysicalCount({
+                    itemId: item.id,
+                    physicalQty,
+                    countDate,
+                    reference: 'PC-TEST-001',
+                    remarks: 'Monthly count'
+                }, user);
+
+                t.assert(result.success, 'Physical count should succeed');
+                t.assert(result.variance === -5, `Variance should be -5 (got ${result.variance})`);
+                t.assert(result.systemQty === systemQty, 'System qty should match');
+                t.assert(result.physicalQty === physicalQty, 'Physical qty should match');
+
+                const transactions = App.filterBy(App.STORAGE_KEYS.TRANSACTIONS, tr => tr.reference === 'PC-TEST-001');
+                t.assert(transactions.length === 1, 'Should create exactly one transaction');
+                t.assert(transactions[0].type === 'ADJUST', 'Transaction type should be ADJUST');
+                t.assert(transactions[0].movementType === 'Adjustment', 'Movement type should be Adjustment');
+                t.assert(transactions[0].quantity === -5, 'Adjustment quantity should be -5');
+                t.assert(transactions[0].remarks.includes('Count Date:'), 'Remarks should include count date');
+                t.assert(transactions[0].remarks.includes('System:'), 'Remarks should include system qty');
+                t.assert(transactions[0].remarks.includes('Physical:'), 'Remarks should include physical qty');
+                t.assert(transactions[0].remarks.includes('Variance:'), 'Remarks should include variance');
+
+                const newOnHand = Inventory.calculateOnHand(item.id);
+                t.assert(newOnHand === physicalQty, 'OnHand should match physical count after adjustment');
+            });
+
+            await runner.runTest('TC-09: Transaction log filterable by item, date range, movement type', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const user = { id: 'USR-TEST', username: 'tester', role: 'staff' };
+                App._currentUser = user;
+                const item = Inventory.getItemByCode('5GAL-PUR');
+                const otherItem = Inventory.getItemByCode('CAP-5GAL');
+
+                Inventory.doStockIn({ itemId: item.id, quantity: 10, reference: 'FLT-001' }, user);
+                Inventory.doStockOut({ itemId: item.id, quantity: 5, movementType: 'Sold', reference: 'FLT-002' }, user, false);
+                Inventory.doStockOut({ itemId: item.id, quantity: 3, movementType: 'Consumed', reference: 'FLT-003' }, user, false);
+                Inventory.doStockIn({ itemId: otherItem.id, quantity: 20, reference: 'FLT-004' }, user);
+
+                let filtered = Inventory.getTransactionHistory({ itemId: item.id });
+                t.assert(filtered.length === 3, `Should find 3 transactions for item (found ${filtered.length})`);
+                t.assert(filtered.every(t => t.itemId === item.id), 'All results should be for the item');
+
+                filtered = Inventory.getTransactionHistory({ itemId: item.id, movementType: 'Sold' });
+                t.assert(filtered.length === 1, 'Should find 1 Sold transaction');
+                t.assert(filtered[0].movementType === 'Sold', 'Movement type should be Sold');
+
+                filtered = Inventory.getTransactionHistory({ itemId: item.id, type: 'OUT' });
+                t.assert(filtered.length === 2, 'Should find 2 OUT transactions');
+
+                const today = App.formatDate(new Date());
+                filtered = Inventory.getTransactionHistory({ itemId: item.id, dateFrom: today, dateTo: today });
+                t.assert(filtered.length >= 3, 'Should find transactions from today');
+            });
+
+            await runner.runTest('TC-10: Backup creates JSON, restore works, CSV export works', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const backup = App.exportBackup();
+                t.assert(backup.version === '1.0', 'Backup should have version');
+                t.assert(Array.isArray(backup.users), 'Backup should have users array');
+                t.assert(Array.isArray(backup.items), 'Backup should have items array');
+                t.assert(Array.isArray(backup.transactions), 'Backup should have transactions array');
+                t.assert(Array.isArray(backup.activityLog), 'Backup should have activityLog array');
+                t.assert(backup.settings, 'Backup should have settings');
+
+                Inventory.createItem({
+                    itemCode: 'TEST-BACKUP',
+                    description: 'Test Backup Item',
+                    category: 'Supplies',
+                    unit: 'pcs',
+                    openingQty: 10,
+                    reorderLevel: 5
+                });
+
+                let items = Inventory.getAllItems(false);
+                const testItem = items.find(i => i.itemCode === 'TEST-BACKUP');
+                t.assert(testItem, 'Test item should exist after creation');
+
+                const result = App.importBackup(backup);
+                t.assert(result.success, 'Import should succeed');
+
+                items = Inventory.getAllItems(false);
+                const restoredItem = items.find(i => i.itemCode === 'TEST-BACKUP');
+                t.assert(!restoredItem, 'Test item should be gone after restore');
+
+                const csvData = Inventory.getAllStockBalances(true);
+                t.assert(csvData.length > 0, 'Should have balance data to export');
+            });
+
+            // Additional tests
+            await runner.runTest('Item Master: Create item with all fields', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const result = Inventory.createItem({
+                    itemCode: 'TEST-ITEM-001',
+                    description: 'Test Item',
+                    category: 'Supplies',
+                    unit: 'pcs',
+                    openingQty: 100,
+                    reorderLevel: 10,
+                    status: 'Active'
+                });
+
+                t.assert(result.success, 'Item creation should succeed');
+                t.assert(result.item, 'Should return created item');
+                t.assert(result.item.itemCode === 'TEST-ITEM-001', 'Item code should match');
+                t.assert(result.item.openingQty === 100, 'Opening qty should match');
+
+                const transactions = App.filterBy(App.STORAGE_KEYS.TRANSACTIONS, t => t.itemId === result.item.id);
+                t.assert(transactions.length >= 1, 'Should create opening transaction');
+                t.assert(transactions[0].movementType === 'Opening', 'Movement type should be Opening');
+            });
+
+            await runner.runTest('Item Master: Update item (cannot change itemCode/openingQty)', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const item = Inventory.getItemByCode('5GAL-PUR');
+                const originalCode = item.itemCode;
+                const originalOpening = item.openingQty;
+
+                const result = Inventory.updateItem(item.id, {
+                    itemCode: 'NEW-CODE',
+                    openingQty: 999,
+                    description: 'Updated Description',
+                    reorderLevel: 25
+                });
+
+                t.assert(result.success, 'Update should succeed');
+
+                const updated = Inventory.getItemById(item.id);
+                t.assert(updated.itemCode === originalCode, 'Item code should NOT change');
+                t.assert(updated.openingQty === originalOpening, 'Opening qty should NOT change');
+                t.assert(updated.description === 'Updated Description', 'Description should change');
+                t.assert(updated.reorderLevel === 25, 'Reorder level should change');
+            });
+
+            await runner.runTest('Item Master: Deactivate item with transactions marks Discontinued', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const item = Inventory.getItemByCode('5GAL-PUR');
+                const result = Inventory.deactivateItem(item.id);
+
+                t.assert(result.success, 'Deactivate should succeed');
+                t.assert(result.message.includes('discontinued'), 'Should mention discontinued');
+
+                const updated = Inventory.getItemById(item.id);
+                t.assert(updated.status === 'Discontinued', 'Status should be Discontinued');
+            });
+
+            await runner.runTest('Item Master: Delete item without transactions removes it', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const createResult = Inventory.createItem({
+                    itemCode: 'DELETE-TEST',
+                    description: 'To Delete',
+                    category: 'Supplies',
+                    unit: 'pcs',
+                    openingQty: 0,
+                    reorderLevel: 5
+                });
+                t.assert(createResult.success, 'Create should succeed');
+
+                const result = Inventory.deactivateItem(createResult.item.id);
+                t.assert(result.success, 'Delete should succeed');
+                t.assert(result.message.includes('deleted'), 'Should mention deleted');
+
+                const deleted = Inventory.getItemById(createResult.item.id);
+                t.assert(!deleted, 'Item should be removed');
+            });
+
+            await runner.runTest('Stock Calculation: OnHand = Opening + IN - OUT + ADJUST', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const item = Inventory.getItemByCode('5GAL-PUR');
+                const opening = item.openingQty;
+                const totalIn = Inventory.getTotalMovement(item.id, 'IN');
+                const totalOut = Inventory.getTotalMovement(item.id, 'OUT');
+                const totalAdjust = Inventory.getTotalMovement(item.id, 'ADJUST');
+                const onHand = Inventory.calculateOnHand(item.id);
+
+                const expected = opening + totalIn - totalOut + totalAdjust;
+                t.assert(onHand === expected, `OnHand (${onHand}) should equal Opening(${opening}) + IN(${totalIn}) - OUT(${totalOut}) + ADJUST(${totalAdjust}) = ${expected}`);
+            });
+
+            await runner.runTest('Reports: Item Balance Report returns all quantity columns', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const report = Inventory.getItemBalanceReport();
+                t.assert(report.length > 0, 'Should have items');
+
+                const item = report[0];
+                const requiredFields = ['itemCode', 'description', 'category', 'unit', 'openingQty',
+                    'totalIn', 'totalOut', 'totalAdjust', 'onHand', 'reorderLevel', 'status'];
+
+                requiredFields.forEach(field => {
+                    t.assert(field in item, `Report should have ${field} field`);
+                });
+
+                // Ensure NO financial fields
+                t.assert(!('unitPrice' in item), 'Report should NOT have unitPrice');
+                t.assert(!('unitCost' in item), 'Report should NOT have unitCost');
+                t.assert(!('totalValue' in item), 'Report should NOT have totalValue');
+                t.assert(!('totalCost' in item), 'Report should NOT have totalCost');
+            });
+
+            await runner.runTest('Reports: Variance Report parses physical count remarks', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const user = { id: 'USR-ADMIN', username: 'admin', role: 'admin' };
+                App._currentUser = user;
+                const item = Inventory.getItemByCode('5GAL-PUR');
+
+                Inventory.reconcilePhysicalCount({
+                    itemId: item.id,
+                    physicalQty: 90,
+                    countDate: '2026-01-15',
+                    reference: 'PC-VAR-001',
+                    remarks: 'Test variance'
+                }, user);
+
+                const varianceReport = Inventory.getVarianceReport();
+                t.assert(varianceReport.length > 0, 'Should have variance entries');
+
+                const entry = varianceReport[0];
+                t.assert(entry.countDate === '2026-01-15', 'Should parse count date');
+                t.assert(typeof entry.systemQty === 'number', 'Should parse system qty');
+                t.assert(typeof entry.physicalQty === 'number', 'Should parse physical qty');
+                t.assert(typeof entry.variance === 'number', 'Should parse variance');
+                t.assert(entry.adjustmentRef === 'PC-VAR-001', 'Should have adjustment reference');
+            });
+
+            await runner.runTest('Dashboard: Shows correct totals and recent movements (no value KPI)', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                const data = Inventory.getDashboardData();
+                t.assert(typeof data.totalItems === 'number', 'Should have totalItems');
+                t.assert(typeof data.lowStockCount === 'number', 'Should have lowStockCount');
+                t.assert(typeof data.totalOnHand === 'number', 'Should have totalOnHand');
+                t.assert(Array.isArray(data.recentMovements), 'Should have recentMovements array');
+                t.assert(data.recentMovements.length <= 10, 'Should limit to 10 movements');
+                t.assert(data.lastRefresh, 'Should have lastRefresh timestamp');
+                // Ensure NO financial data
+                t.assert(!('totalValue' in data), 'Dashboard should NOT have totalValue');
+            });
+
+            await runner.runTest('Backup Restore: Accepts older backups with price/cost fields', async (t) => {
+                resetStorage();
+                await new Promise(r => setTimeout(r, 100));
+
+                // Create a backup with old financial fields
+                const oldBackup = {
+                    version: '1.0',
+                    exportDate: new Date().toISOString(),
+                    users: App.getAll(App.STORAGE_KEYS.USERS),
+                    items: App.getAll(App.STORAGE_KEYS.ITEMS).map(item => ({
+                        ...item,
+                        unitPrice: 10.00,
+                        unitCost: 5.00
+                    })),
+                    transactions: App.getAll(App.STORAGE_KEYS.TRANSACTIONS).map(txn => ({
+                        ...txn,
+                        unitCost: 5.00
+                    })),
+                    activityLog: App.getAll(App.STORAGE_KEYS.ACTIVITY_LOG),
+                    settings: App.getSettings()
+                };
+
+                const result = App.importBackup(oldBackup);
+                t.assert(result.success, 'Should accept backup with price/cost fields');
+
+                // Verify price/cost fields were stripped
+                const items = App.getAll(App.STORAGE_KEYS.ITEMS);
+                items.forEach(item => {
+                    t.assert(!('unitPrice' in item), 'Restored item should NOT have unitPrice');
+                    t.assert(!('unitCost' in item), 'Restored item should NOT have unitCost');
+                });
+
+                const transactions = App.getAll(App.STORAGE_KEYS.TRANSACTIONS);
+                transactions.forEach(txn => {
+                    t.assert(!('unitCost' in txn), 'Restored transaction should NOT have unitCost');
+                });
+            });
+
+            // Done
+            const summary = runner.printSummary();
+            document.getElementById('run-all-tests').disabled = false;
+            document.getElementById('run-all-tests').textContent = 'Run All Tests';
+
+            if (summary.failed === 0) {
+                App.showToast(`All ${summary.total} tests passed!`, 'success');
+            } else {
+                App.showToast(`${summary.failed} of ${summary.total} tests failed`, 'error');
+            }
+        }
+
+        function resetStorage() {
+            App._storage = {};
+            App._currentUser = null;
+            App.initializeSeedData();
+        }
+
+        // Event listeners
+        document.getElementById('run-all-tests')?.addEventListener('click', runBrowserTests);
+
+        document.getElementById('clear-results')?.addEventListener('click', () => {
+            document.getElementById('tests-tbody').innerHTML = '';
+            document.getElementById('test-summary').style.display = 'none';
+        });
+
+        document.getElementById('test-filter')?.addEventListener('input', App.debounce(() => {
+            const filter = document.getElementById('test-filter').value.toLowerCase();
+            const statusFilter = document.getElementById('test-filter-status').value;
+            document.querySelectorAll('#tests-tbody tr').forEach(row => {
+                const name = row.cells[0].textContent.toLowerCase();
+                const status = row.cells[1].textContent;
+                const match = name.includes(filter) && (!statusFilter || status === statusFilter);
+                row.style.display = match ? '' : 'none';
+            });
+        }, 300));
+
+        document.getElementById('test-filter-status')?.addEventListener('change', () => {
+            document.getElementById('test-filter').dispatchEvent(new Event('input'));
+        });
+    </script>
+</body>
+</html>

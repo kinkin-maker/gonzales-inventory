@@ -1,0 +1,80 @@
+[desktop] [log] ui.js: window.UI exposed [navigateTo, renderPage, closeModal, showApp]
+[desktop] [log] ui.js IIFE completed
+[desktop] [log] app.html inline script loaded
+[desktop] [log] UI init() called
+[desktop] [log] UI init() complete
+[desktop] [log] [ONLINE] Initializing...
+[desktop] [log] app.html DOMContentLoaded
+[desktop] [log] navigateHash: dashboard
+[desktop] [log] [ONLINE] Server detected - using SERVER mode
+[desktop] [log] [ONLINE] Using SERVER mode - NOT loading online components
+[desktop] [log] ui.js: window.UI exposed [navigateTo, renderPage, closeModal, showApp]
+[desktop] [log] ui.js IIFE completed
+[desktop] [log] app.html inline script loaded
+[desktop] [log] UI init() called
+[desktop] [log] UI init() complete
+[desktop] [log] [ONLINE] Initializing...
+[desktop] [log] app.html DOMContentLoaded
+[desktop] [log] navigateHash: dashboard
+[desktop] [log] [ONLINE] Server detected - using SERVER mode
+[desktop] [log] [ONLINE] Using SERVER mode - NOT loading online components
+[desktop] [log] navigateHash: dashboard
+[desktop] [log] navigateHash: items
+[desktop] [log] renderItemMaster: items loaded 4
+[desktop] [log] navigateHash: stock-in
+[desktop] [log] navigateHash: stock-out
+[desktop] [log] navigateHash: physical-count
+[desktop] [log] navigateHash: balance
+[desktop] [log] navigateHash: transactions
+[desktop] [log] navigateHash: reports
+[desktop] [log] navigateHash: activity
+[desktop] [log] navigateHash: settings
+[desktop] [log] navigateHash: backup
+[desktop] [log] navigateHash: items
+[desktop] [log] renderItemMaster: items loaded 4
+[desktop] [log] renderItemMaster: items loaded 5
+[desktop] [log] navigateHash: stock-in
+[desktop] [log] navigateHash: stock-out
+[desktop] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+[desktop] [log] navigateHash: physical-count
+[desktop] [log] navigateHash: dashboard
+[mobile] [log] ui.js: window.UI exposed [navigateTo, renderPage, closeModal, showApp]
+[mobile] [log] ui.js IIFE completed
+[mobile] [log] app.html inline script loaded
+[mobile] [log] UI init() called
+[mobile] [log] UI init() complete
+[mobile] [log] [ONLINE] Initializing...
+[mobile] [log] app.html DOMContentLoaded
+[mobile] [log] navigateHash: dashboard
+[mobile] [log] [ONLINE] Server detected - using SERVER mode
+[mobile] [log] [ONLINE] Using SERVER mode - NOT loading online components
+[mobile] [log] ui.js: window.UI exposed [navigateTo, renderPage, closeModal, showApp]
+[mobile] [log] ui.js IIFE completed
+[mobile] [log] app.html inline script loaded
+[mobile] [log] UI init() called
+[mobile] [log] UI init() complete
+[mobile] [log] [ONLINE] Initializing...
+[mobile] [log] app.html DOMContentLoaded
+[mobile] [log] navigateHash: dashboard
+[mobile] [log] [ONLINE] Server detected - using SERVER mode
+[mobile] [log] [ONLINE] Using SERVER mode - NOT loading online components
+[mobile] [log] navigateHash: dashboard
+[mobile] [log] navigateHash: items
+[mobile] [log] renderItemMaster: items loaded 5
+[mobile] [log] navigateHash: stock-in
+[mobile] [log] navigateHash: stock-out
+[mobile] [log] navigateHash: physical-count
+[mobile] [log] navigateHash: balance
+[mobile] [log] navigateHash: transactions
+[mobile] [log] navigateHash: reports
+[mobile] [log] navigateHash: activity
+[mobile] [log] navigateHash: settings
+[mobile] [log] navigateHash: backup
+[mobile] [log] navigateHash: items
+[mobile] [log] renderItemMaster: items loaded 5
+[mobile] [log] renderItemMaster: items loaded 6
+[mobile] [log] navigateHash: stock-in
+[mobile] [log] navigateHash: stock-out
+[mobile] [error] Failed to load resource: the server responded with a status of 400 (Bad Request)
+[mobile] [log] navigateHash: physical-count
+[mobile] [log] navigateHash: dashboard
