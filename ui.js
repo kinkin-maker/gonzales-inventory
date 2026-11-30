@@ -909,6 +909,7 @@ const UI = (function() {
     closeModal,
     showApp: () => {}
   };
+  window.exportTableCSV = exportTableCSV;
   console.log('ui.js: window.UI exposed', Object.keys(window.UI));
 
   return { init, navigateTo };
